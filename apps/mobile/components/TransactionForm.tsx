@@ -19,6 +19,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import { AmountCalculatorSheet } from '@/components/AmountCalculatorSheet';
 import { CategoryGlyph } from '@/components/CategoryGlyph';
 import { MicButton } from '@/components/MicButton';
 import { PendingSyncDot } from '@/components/PendingSyncDot';
@@ -172,6 +173,7 @@ export function TransactionForm({
     () => initial?.transferToVehicleId ?? null
   );
   const [showPicker, setShowPicker] = useState(false);
+  const [showAmountCalc, setShowAmountCalc] = useState(false);
   const [showAccountSheet, setShowAccountSheet] = useState(false);
   const [accountSheetKind, setAccountSheetKind] = useState<
     'optional' | 'from' | 'to'
@@ -485,24 +487,32 @@ export function TransactionForm({
           </CaptionText>
         ) : null}
 
-        <View style={styles.amountCard}>
+        <Pressable
+          style={[
+            styles.amountCard,
+            highlightVoice && amount ? styles.inputHighlight : null,
+          ]}
+          onPress={() => {
+            Keyboard.dismiss();
+            setShowAmountCalc(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={amountLabel}
+          accessibilityHint="Opens calculator"
+        >
           <View style={styles.amountMeta}>
             <CaptionText style={styles.amountMetaLabel}>Amount</CaptionText>
             <StrongText style={styles.amountMetaCurrency}>{currency}</StrongText>
           </View>
-          <TextInput
+          <Text
             style={[
               styles.amountInput,
-              highlightVoice && amount ? styles.inputHighlight : null,
+              !amount ? styles.amountPlaceholder : null,
             ]}
-            value={amount}
-            onChangeText={(v) => setAmount(formatAmountInput(v))}
-            keyboardType="decimal-pad"
-            placeholder="0.00"
-            placeholderTextColor={colors.inkSoft}
-            accessibilityLabel={amountLabel}
-          />
-        </View>
+          >
+            {amount || '0.00'}
+          </Text>
+        </Pressable>
 
         {!isTransfer ? (
           <View style={styles.formCard}>
@@ -735,6 +745,19 @@ export function TransactionForm({
             )}
           </Pressable>
         ) : null}
+
+        <AmountCalculatorSheet
+          visible={showAmountCalc}
+          initialAmount={amount}
+          currency={currency}
+          onCancel={() => setShowAmountCalc(false)}
+          onApply={(formatted) => {
+            setAmount(formatted);
+            setVoiceFilled(true);
+            setLocalError(null);
+            setShowAmountCalc(false);
+          }}
+        />
 
         <Modal
           visible={showRepeatSheet}
@@ -993,13 +1016,16 @@ function createStyles(colors: ThemeColors) {
     fontSize: 12,
   },
   amountInput: {
-    ...typography.body,
+    ...typography.amount,
     fontSize: 36,
     lineHeight: 42,
     letterSpacing: -1.2,
     color: colors.ink,
     padding: 0,
     margin: 0,
+  },
+  amountPlaceholder: {
+    color: colors.inkSoft,
   },
   formCard: {
     backgroundColor: colors.surface,
