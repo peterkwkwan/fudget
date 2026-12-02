@@ -4,6 +4,7 @@ import DateTimePicker, {
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -12,6 +13,7 @@ import {
   View,
 } from 'react-native';
 
+import { AmountCalculatorSheet } from '@/components/AmountCalculatorSheet';
 import { CategoryGlyph } from '@/components/CategoryGlyph';
 import { CaptionText, StrongText } from '@/components/StyledText';
 import { Text } from '@/components/Themed';
@@ -97,6 +99,7 @@ export function RecurringForm(props: Props) {
   );
   const [anchorAt, setAnchorAt] = useState(initial?.anchorAt ?? new Date());
   const [showPicker, setShowPicker] = useState(false);
+  const [showAmountCalc, setShowAmountCalc] = useState(false);
   const [endsMode, setEndsMode] = useState<EndsMode>(
     initial?.endsMode ?? 'never'
   );
@@ -209,15 +212,25 @@ export function RecurringForm(props: Props) {
       </View>
 
       <CaptionText style={styles.label}>{amountLabel}</CaptionText>
-      <TextInput
+      <Pressable
         style={styles.input}
-        value={amount}
-        onChangeText={(v) => setAmount(formatAmountInput(v))}
-        keyboardType="decimal-pad"
-        placeholder="0.00"
-        placeholderTextColor={colors.inkMuted}
+        onPress={() => {
+          Keyboard.dismiss();
+          setShowAmountCalc(true);
+        }}
+        accessibilityRole="button"
         accessibilityLabel={amountLabel}
-      />
+        accessibilityHint="Opens calculator"
+      >
+        <Text
+          style={[
+            styles.dateText,
+            !amount && styles.placeholderText,
+          ]}
+        >
+          {amount || '0.00'}
+        </Text>
+      </Pressable>
 
       <CaptionText style={styles.label}>Category</CaptionText>
       <View style={styles.chips}>
@@ -446,6 +459,18 @@ export function RecurringForm(props: Props) {
           )}
         </Pressable>
       ) : null}
+
+      <AmountCalculatorSheet
+        visible={showAmountCalc}
+        initialAmount={amount}
+        currency={currency}
+        onCancel={() => setShowAmountCalc(false)}
+        onApply={(formatted) => {
+          setAmount(formatted);
+          setLocalError(null);
+          setShowAmountCalc(false);
+        }}
+      />
     </ScrollView>
   );
 }
@@ -508,6 +533,9 @@ function createStyles(colors: ThemeColors) {
   dateText: {
     ...typography.body,
     color: colors.ink,
+  },
+  placeholderText: {
+    color: colors.inkMuted,
   },
   doneDate: {
     alignSelf: 'flex-end',

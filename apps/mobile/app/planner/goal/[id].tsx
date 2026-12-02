@@ -3,13 +3,16 @@ import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   TextInput,
   View,
 } from 'react-native';
 
+import { AmountCalculatorSheet } from '@/components/AmountCalculatorSheet';
 import { ConnectionRequired } from '@/components/ConnectionRequired';
 import { GoalForm } from '@/components/planner/GoalForm';
 import { LinkedAccountLinks } from '@/components/planner/LinkedAccountLinks';
@@ -35,10 +38,7 @@ import {
 import { useFormatMoney } from '@/hooks/useFormatMoney';
 import { PLANNER_WRITE_OFFLINE_COPY } from '@/lib/offline/ux';
 import { useAuth } from '@/lib/auth';
-import {
-  formatAmountInput,
-  parseAmountInput,
-} from '@/lib/money';
+import { parseAmountInput } from '@/lib/money';
 import { guardedPush } from '@/lib/navGuard';
 import { isGrowthVehicle } from '@/lib/plannerChartFocus';
 import {
@@ -100,6 +100,7 @@ export default function GoalDetailScreen() {
   const [contribAmount, setContribAmount] = useState('');
   const [contribNote, setContribNote] = useState('');
   const [contribError, setContribError] = useState<string | null>(null);
+  const [showContribCalc, setShowContribCalc] = useState(false);
 
   async function onSubmit(input: PlannerGoalInput) {
     setError(null);
@@ -351,14 +352,25 @@ export default function GoalDetailScreen() {
           <CaptionText style={styles.hint}>
             Updates progress only — does not create a Transaction.
           </CaptionText>
-          <TextInput
-            style={styles.input}
-            value={contribAmount}
-            onChangeText={(v) => setContribAmount(formatAmountInput(v))}
-            keyboardType="decimal-pad"
-            placeholder={`Amount (${currency})`}
-            placeholderTextColor={colors.inkMuted}
-          />
+          <Pressable
+            style={[styles.input, styles.amountField]}
+            onPress={() => {
+              Keyboard.dismiss();
+              setShowContribCalc(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Contribution amount (${currency})`}
+            accessibilityHint="Opens calculator"
+          >
+            <Text
+              style={[
+                styles.amountFieldText,
+                !contribAmount && styles.amountPlaceholder,
+              ]}
+            >
+              {contribAmount || `Amount (${currency})`}
+            </Text>
+          </Pressable>
           <TextInput
             style={styles.input}
             value={contribNote}
@@ -404,6 +416,19 @@ export default function GoalDetailScreen() {
           )}
         </>
       )}
+
+      <AmountCalculatorSheet
+        visible={showContribCalc}
+        initialAmount={contribAmount}
+        currency={currency}
+        title="Contribution"
+        onCancel={() => setShowContribCalc(false)}
+        onApply={(formatted) => {
+          setContribAmount(formatted);
+          setContribError(null);
+          setShowContribCalc(false);
+        }}
+      />
     </ScrollView>
   );
 }
@@ -450,6 +475,18 @@ function createStyles(colors: ThemeColors) {
     fontSize: 16,
     color: colors.ink,
     backgroundColor: colors.surface,
+  },
+  amountField: {
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  amountFieldText: {
+    fontFamily: fonts.body,
+    fontSize: 16,
+    color: colors.ink,
+  },
+  amountPlaceholder: {
+    color: colors.inkMuted,
   },
   primary: {
     height: 48,

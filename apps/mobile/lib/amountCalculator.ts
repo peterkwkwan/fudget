@@ -1,5 +1,5 @@
 /**
- * Pure amount calculator for Add/Edit Transaction.
+ * Pure amount calculator for money amount inputs across the app.
  * Digits stay as entry text; Apply rounds to cents for the amount field.
  */
 
@@ -268,8 +268,16 @@ export function inputBackspace(state: CalcState): CalcState {
   };
 }
 
-/** Result for Apply — null when invalid / not positive. */
-export function calcApplyValue(state: CalcState): {
+export type CalcApplyOptions = {
+  /** Allow 0 (e.g. account balance, current saved, or clearing an optional field). */
+  allowZero?: boolean;
+};
+
+/** Result for Apply — null when invalid / negative (or zero unless allowZero). */
+export function calcApplyValue(
+  state: CalcState,
+  options?: CalcApplyOptions
+): {
   formatted: string;
   value: number;
 } | null {
@@ -290,6 +298,8 @@ export function calcApplyValue(state: CalcState): {
     };
   }
   const value = Math.round(entryValue(resolved) * 100) / 100;
-  if (!(value > 0) || Number.isNaN(value)) return null;
-  return { formatted: formatCalcNumber(value), value };
+  if (Number.isNaN(value)) return null;
+  if (options?.allowZero ? value < 0 : !(value > 0)) return null;
+  const normalized = value === 0 ? 0 : value;
+  return { formatted: formatCalcNumber(normalized), value: normalized };
 }

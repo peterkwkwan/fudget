@@ -132,3 +132,29 @@ test('Apply uses left side when operator has no second operand', () => {
   assert.ok(applied);
   assert.equal(applied.value, 40);
 });
+
+test('Apply with allowZero accepts zero and still rejects negatives and div0', () => {
+  const zeroEmpty = calcApplyValue(createCalcState(''), { allowZero: true });
+  assert.deepEqual(zeroEmpty, { formatted: '0', value: 0 });
+
+  let zeroResult = createCalcState('');
+  zeroResult = typeDigits(zeroResult, '5');
+  zeroResult = inputOperator(zeroResult, '−');
+  zeroResult = typeDigits(zeroResult, '5');
+  zeroResult = inputEquals(zeroResult);
+  assert.deepEqual(calcApplyValue(zeroResult, { allowZero: true }), {
+    formatted: '0',
+    value: 0,
+  });
+
+  let neg = inputOperator(zeroResult, '−');
+  neg = typeDigits(neg, '1');
+  neg = inputEquals(neg);
+  assert.equal(calcApplyValue(neg, { allowZero: true }), null);
+
+  let div0 = createCalcState('');
+  div0 = typeDigits(div0, '9');
+  div0 = inputOperator(div0, '÷');
+  div0 = typeDigits(div0, '0');
+  assert.equal(calcApplyValue(div0, { allowZero: true }), null);
+});

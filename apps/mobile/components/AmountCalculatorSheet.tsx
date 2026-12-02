@@ -29,6 +29,10 @@ type Props = {
   /** Current amount field value (may include thousands commas). */
   initialAmount: string;
   currency: string;
+  /** Sheet header title (defaults to "Amount"). */
+  title?: string;
+  /** Allow applying 0 (e.g. balances, current saved, or clearing optional plans). */
+  allowZero?: boolean;
   onCancel: () => void;
   /** Formatted amount string for the Amount field. */
   onApply: (formattedAmount: string) => void;
@@ -94,6 +98,8 @@ export function AmountCalculatorSheet({
   visible,
   initialAmount,
   currency,
+  title = 'Amount',
+  allowZero = false,
   onCancel,
   onApply,
 }: Props) {
@@ -114,10 +120,22 @@ export function AmountCalculatorSheet({
   }
 
   function handleApply() {
-    const result = calcApplyValue(state);
+    const result = calcApplyValue(state, { allowZero });
     if (!result) {
+      const resolved =
+        state.pendingOp != null && !state.freshEntry
+          ? inputEquals(state)
+          : state;
+      if (resolved.error) {
+        setState(resolved);
+        setApplyError(resolved.error);
+        return;
+      }
       setApplyError(
-        state.error ?? 'Enter an amount greater than zero.'
+        state.error ??
+          (allowZero
+            ? 'Enter zero or greater.'
+            : 'Enter an amount greater than zero.')
       );
       return;
     }
@@ -147,7 +165,7 @@ export function AmountCalculatorSheet({
           accessibilityViewIsModal
         >
           <View style={styles.header}>
-            <TitleText style={styles.sheetTitle}>Amount</TitleText>
+            <TitleText style={styles.sheetTitle}>{title}</TitleText>
             <StrongText style={styles.currency}>{currency}</StrongText>
           </View>
           <CaptionText style={styles.sheetSubtitle}>

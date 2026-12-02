@@ -4,13 +4,16 @@ import DateTimePicker, {
 import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
+  Text,
   TextInput,
   View,
 } from 'react-native';
 
+import { AmountCalculatorSheet } from '@/components/AmountCalculatorSheet';
 import { CaptionText, StrongText } from '@/components/StyledText';
 import {
   GOAL_TYPES,
@@ -103,8 +106,34 @@ export function GoalForm({
     initial?.vehicle_ids ?? []
   );
   const [showPicker, setShowPicker] = useState(false);
+  const [activeCalcField, setActiveCalcField] = useState<
+    'target' | 'saved' | 'plan' | null
+  >(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const linked = vehicleIds.length > 0;
+
+  function openCalc(field: 'target' | 'saved' | 'plan') {
+    Keyboard.dismiss();
+    setActiveCalcField(field);
+  }
+
+  function handleCalcApply(formatted: string) {
+    if (activeCalcField === 'target') {
+      setTargetAmount(formatted);
+    } else if (activeCalcField === 'saved') {
+      setCurrentSaved(formatted);
+    } else if (activeCalcField === 'plan') {
+      if (parseAmountInput(formatted) === 0) {
+        setPlanAmount('');
+        setPlanCadence(null);
+      } else {
+        setPlanAmount(formatted);
+        if (!planCadence) setPlanCadence('monthly');
+      }
+    }
+    setLocalError(null);
+    setActiveCalcField(null);
+  }
 
   function onDateChange(_e: DateTimePickerEvent, date?: Date) {
     if (Platform.OS !== 'ios') setShowPicker(false);
@@ -194,14 +223,22 @@ export function GoalForm({
         </ChipRow>
 
         <FieldLabel>Target amount ({currency})</FieldLabel>
-        <TextInput
-          style={styles.input}
-          value={targetAmount}
-          onChangeText={(v) => setTargetAmount(formatAmountInput(v))}
-          keyboardType="decimal-pad"
-          placeholder="0.00"
-          placeholderTextColor={colors.inkMuted}
-        />
+        <Pressable
+          style={styles.amountField}
+          onPress={() => openCalc('target')}
+          accessibilityRole="button"
+          accessibilityLabel={`Target amount (${currency})`}
+          accessibilityHint="Opens calculator"
+        >
+          <Text
+            style={[
+              styles.amountFieldText,
+              !targetAmount && styles.amountPlaceholder,
+            ]}
+          >
+            {targetAmount || '0.00'}
+          </Text>
+        </Pressable>
 
         <FieldLabel>Target date (optional)</FieldLabel>
         <View style={styles.dateRow}>
@@ -284,14 +321,22 @@ export function GoalForm({
         {allowCurrentSaved && !linked ? (
           <>
             <FieldLabel>Current saved ({currency})</FieldLabel>
-            <TextInput
-              style={styles.input}
-              value={currentSaved}
-              onChangeText={(v) => setCurrentSaved(formatAmountInput(v))}
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-              placeholderTextColor={colors.inkMuted}
-            />
+            <Pressable
+              style={styles.amountField}
+              onPress={() => openCalc('saved')}
+              accessibilityRole="button"
+              accessibilityLabel={`Current saved (${currency})`}
+              accessibilityHint="Opens calculator"
+            >
+              <Text
+                style={[
+                  styles.amountFieldText,
+                  !currentSaved && styles.amountPlaceholder,
+                ]}
+              >
+                {currentSaved || '0.00'}
+              </Text>
+            </Pressable>
             <CaptionText style={styles.hint}>
               Or log contributions after saving — they add to this total.
             </CaptionText>
@@ -299,19 +344,36 @@ export function GoalForm({
         ) : null}
 
         <FieldLabel>Planned contribution (optional)</FieldLabel>
-        <TextInput
-          style={styles.input}
-          value={planAmount}
-          onChangeText={(v) => {
-            const next = formatAmountInput(v);
-            setPlanAmount(next);
-            if (next.trim() && !planCadence) setPlanCadence('monthly');
-            if (!next.trim()) setPlanCadence(null);
-          }}
-          keyboardType="decimal-pad"
-          placeholder="Amount"
-          placeholderTextColor={colors.inkMuted}
-        />
+        <View style={styles.dateRow}>
+          <Pressable
+            style={styles.dateBtn}
+            onPress={() => openCalc('plan')}
+            accessibilityRole="button"
+            accessibilityLabel="Planned contribution"
+            accessibilityHint="Opens calculator"
+          >
+            <Text
+              style={[
+                styles.amountFieldText,
+                !planAmount && styles.amountPlaceholder,
+              ]}
+            >
+              {planAmount || 'Amount'}
+            </Text>
+          </Pressable>
+          {planAmount ? (
+            <Pressable
+              onPress={() => {
+                setPlanAmount('');
+                setPlanCadence(null);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Clear planned contribution"
+            >
+              <CaptionText style={styles.clearDate}>Clear</CaptionText>
+            </Pressable>
+          ) : null}
+        </View>
         <ChipRow>
           {PLAN_CADENCES.map((c) => (
             <Chip
@@ -377,6 +439,30 @@ export function GoalForm({
           )}
         </Pressable>
       </View>
+
+      <AmountCalculatorSheet
+        visible={activeCalcField != null}
+        initialAmount={
+          activeCalcField === 'target'
+            ? targetAmount
+            : activeCalcField === 'saved'
+              ? currentSaved
+              : activeCalcField === 'plan'
+                ? planAmount
+                : ''
+        }
+        currency={currency}
+        title={
+          activeCalcField === 'target'
+            ? 'Target amount'
+            : activeCalcField === 'saved'
+              ? 'Current saved'
+              : 'Planned contribution'
+        }
+        allowZero={activeCalcField === 'saved' || activeCalcField === 'plan'}
+        onCancel={() => setActiveCalcField(null)}
+        onApply={handleCalcApply}
+      />
     </View>
   );
 }
@@ -435,6 +521,23 @@ function createStyles(colors: ThemeColors) {
       fontSize: 15,
       color: colors.ink,
       backgroundColor: colors.surfaceMuted,
+    },
+    amountField: {
+      borderWidth: 0,
+      borderRadius: radius.md,
+      paddingHorizontal: 14,
+      paddingVertical: 14,
+      minHeight: 50,
+      backgroundColor: colors.surfaceMuted,
+      justifyContent: 'center' as const,
+    },
+    amountFieldText: {
+      fontFamily: fonts.body,
+      fontSize: 15,
+      color: colors.ink,
+    },
+    amountPlaceholder: {
+      color: colors.inkMuted,
     },
     notes: { minHeight: 80, textAlignVertical: 'top' as const },
     hint: { color: colors.inkMuted, ...typography.caption },

@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Pressable,
   ScrollView,
+  Text,
   TextInput,
   View,
 } from 'react-native';
 
+import { AmountCalculatorSheet } from '@/components/AmountCalculatorSheet';
 import { CaptionText, StrongText } from '@/components/StyledText';
 import {
   COMPOUND_PERIODS,
@@ -83,16 +86,41 @@ export function VehicleForm({
   );
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [isDefault, setIsDefault] = useState(Boolean(initial?.is_default));
+  const [activeCalcField, setActiveCalcField] = useState<
+    'balance' | 'plan' | null
+  >(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const growth = defaultGrowthMode(vehicleType);
   const planLabel = growth === 'shrink' ? 'Payment' : 'Contribution';
+  const balanceTitle = growth === 'shrink' ? 'Principal' : 'Balance';
   const rateLabel =
     growth === 'shrink' ? 'Yearly interest (%)' : 'Yearly growth (%)';
   const rateHelper =
     growth === 'shrink'
       ? 'What the loan charges per year (APR). Example: 6 = about 6%.'
       : 'What you expect to earn in a year (like a savings APY). Example: 4 = 4%.';
+
+  function openCalc(field: 'balance' | 'plan') {
+    Keyboard.dismiss();
+    setActiveCalcField(field);
+  }
+
+  function handleCalcApply(formatted: string) {
+    if (activeCalcField === 'balance') {
+      setBalance(formatted);
+    } else if (activeCalcField === 'plan') {
+      if (parseAmountInput(formatted) === 0) {
+        setPlanAmount('');
+        setPlanCadence(null);
+      } else {
+        setPlanAmount(formatted);
+        if (!planCadence) setPlanCadence('monthly');
+      }
+    }
+    setLocalError(null);
+    setActiveCalcField(null);
+  }
 
   function handleSubmit() {
     setLocalError(null);
@@ -170,18 +198,24 @@ export function VehicleForm({
         </CaptionText>
 
         <FieldLabel>
-          {growth === 'shrink'
-            ? `Principal (${currency})`
-            : `Balance (${currency})`}
+          {balanceTitle} ({currency})
         </FieldLabel>
-        <TextInput
-          style={styles.input}
-          value={balance}
-          onChangeText={(v) => setBalance(formatAmountInput(v))}
-          keyboardType="decimal-pad"
-          placeholder="0.00"
-          placeholderTextColor={colors.inkMuted}
-        />
+        <Pressable
+          style={styles.amountField}
+          onPress={() => openCalc('balance')}
+          accessibilityRole="button"
+          accessibilityLabel={`${balanceTitle} (${currency})`}
+          accessibilityHint="Opens calculator"
+        >
+          <Text
+            style={[
+              styles.amountFieldText,
+              !balance && styles.amountPlaceholder,
+            ]}
+          >
+            {balance || '0.00'}
+          </Text>
+        </Pressable>
 
         <FieldLabel>{rateLabel}</FieldLabel>
         <TextInput
@@ -212,19 +246,36 @@ export function VehicleForm({
         </CaptionText>
 
         <FieldLabel>Planned {planLabel.toLowerCase()} (optional)</FieldLabel>
-        <TextInput
-          style={styles.input}
-          value={planAmount}
-          onChangeText={(v) => {
-            const next = formatAmountInput(v);
-            setPlanAmount(next);
-            if (next.trim() && !planCadence) setPlanCadence('monthly');
-            if (!next.trim()) setPlanCadence(null);
-          }}
-          keyboardType="decimal-pad"
-          placeholder="Amount"
-          placeholderTextColor={colors.inkMuted}
-        />
+        <View style={styles.amountRow}>
+          <Pressable
+            style={[styles.amountField, styles.amountFieldFlex]}
+            onPress={() => openCalc('plan')}
+            accessibilityRole="button"
+            accessibilityLabel={`Planned ${planLabel.toLowerCase()}`}
+            accessibilityHint="Opens calculator"
+          >
+            <Text
+              style={[
+                styles.amountFieldText,
+                !planAmount && styles.amountPlaceholder,
+              ]}
+            >
+              {planAmount || 'Amount'}
+            </Text>
+          </Pressable>
+          {planAmount ? (
+            <Pressable
+              onPress={() => {
+                setPlanAmount('');
+                setPlanCadence(null);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Clear planned ${planLabel.toLowerCase()}`}
+            >
+              <CaptionText style={styles.clearBtn}>Clear</CaptionText>
+            </Pressable>
+          ) : null}
+        </View>
         <ChipRow>
           {PLAN_CADENCES.map((c) => (
             <Chip
@@ -311,6 +362,26 @@ export function VehicleForm({
           )}
         </Pressable>
       </View>
+
+      <AmountCalculatorSheet
+        visible={activeCalcField != null}
+        initialAmount={
+          activeCalcField === 'balance'
+            ? balance
+            : activeCalcField === 'plan'
+              ? planAmount
+              : ''
+        }
+        currency={currency}
+        title={
+          activeCalcField === 'balance'
+            ? balanceTitle
+            : `Planned ${planLabel.toLowerCase()}`
+        }
+        allowZero
+        onCancel={() => setActiveCalcField(null)}
+        onApply={handleCalcApply}
+      />
     </View>
   );
 }
@@ -369,6 +440,34 @@ function createStyles(colors: ThemeColors) {
       fontSize: 15,
       color: colors.ink,
       backgroundColor: colors.surfaceMuted,
+    },
+    amountRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: space.md,
+    },
+    amountField: {
+      borderWidth: 0,
+      borderRadius: radius.md,
+      paddingHorizontal: 14,
+      paddingVertical: 14,
+      minHeight: 50,
+      backgroundColor: colors.surfaceMuted,
+      justifyContent: 'center' as const,
+    },
+    amountFieldFlex: {
+      flex: 1,
+    },
+    amountFieldText: {
+      fontFamily: fonts.body,
+      fontSize: 15,
+      color: colors.ink,
+    },
+    amountPlaceholder: {
+      color: colors.inkMuted,
+    },
+    clearBtn: {
+      color: colors.green[700],
     },
     notes: { minHeight: 80, textAlignVertical: 'top' as const },
     hint: { color: colors.inkMuted, ...typography.caption },
