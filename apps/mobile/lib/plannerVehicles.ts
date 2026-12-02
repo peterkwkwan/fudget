@@ -259,6 +259,12 @@ export async function softDeletePlannerVehicle(id: string): Promise<void> {
     .is('deleted_at', null);
 
   if (error) throw new Error(error.message);
+
+  // Best-effort cleanup of own goal links (DB trigger also cleans partner links).
+  await supabase
+    .from('planner_goal_vehicles')
+    .delete()
+    .eq('vehicle_id', id);
 }
 
 export const plannerVehicleKeys = {

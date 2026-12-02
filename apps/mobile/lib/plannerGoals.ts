@@ -5,6 +5,11 @@ import {
   type PlanCadence,
 } from '@/constants/planner';
 import { formatDateOnly, parseDateOnly } from '@/lib/plannerMath';
+import {
+  diffGoalVehicleLinks,
+  normalizeVehicleIds,
+  retainActiveVehicleIds,
+} from '@/lib/plannerGoalLinks';
 
 import { supabase } from './supabase';
 
@@ -147,6 +152,31 @@ function validateGoal(input: PlannerGoalInput): string | null {
   return null;
 }
 
+/**
+ * Return only vehicle ids that currently exist, are not soft-deleted, and are
+ * visible under RLS (own or active partner). Matches planner_goal_vehicles
+ * INSERT RLS so stale/deleted or unlinked partner accounts are never re-inserted.
+ */
+async function filterActiveVehicleIds(
+  vehicleIds: readonly string[]
+): Promise<string[]> {
+  const unique = normalizeVehicleIds(vehicleIds);
+  if (unique.length === 0) return [];
+
+  const { data, error } = await supabase
+    .from('planner_vehicles')
+    .select('id')
+    .in('id', unique)
+    .is('deleted_at', null);
+
+  if (error) throw new Error(error.message);
+
+  const active = new Set(
+    (data ?? []).map((row) => String((row as { id: string }).id))
+  );
+  return retainActiveVehicleIds(unique, active);
+}
+
 async function fetchLinksByGoalIds(
   goalIds: string[]
 ): Promise<Map<string, string[]>> {
@@ -160,9 +190,17 @@ async function fetchLinksByGoalIds(
 
   if (error) throw new Error(error.message);
 
-  for (const row of data ?? []) {
-    const gid = String((row as { goal_id: string }).goal_id);
-    const vid = String((row as { vehicle_id: string }).vehicle_id);
+  const rows = (data ?? []) as { goal_id: string; vehicle_id: string }[];
+  if (rows.length === 0) return map;
+
+  const activeIds = new Set(
+    await filterActiveVehicleIds(rows.map((r) => String(r.vehicle_id)))
+  );
+
+  for (const row of rows) {
+    const vid = String(row.vehicle_id);
+    if (!activeIds.has(vid)) continue;
+    const gid = String(row.goal_id);
     const list = map.get(gid) ?? [];
     list.push(vid);
     map.set(gid, list);
@@ -173,28 +211,50 @@ async function fetchLinksByGoalIds(
 async function replaceGoalVehicles(
   userId: string,
   goalId: string,
-  vehicleIds: string[]
-): Promise<void> {
-  const unique = [...new Set(vehicleIds.filter(Boolean))];
+  vehicleIds: string[],
+  options?: { prefiltered?: boolean }
+): Promise<string[]> {
+  const desired = options?.prefiltered
+    ? normalizeVehicleIds(vehicleIds)
+    : await filterActiveVehicleIds(vehicleIds);
 
-  const { error: delError } = await supabase
+  const { data: currentRows, error: curError } = await supabase
     .from('planner_goal_vehicles')
-    .delete()
+    .select('vehicle_id')
     .eq('goal_id', goalId);
 
-  if (delError) throw new Error(delError.message);
+  if (curError) throw new Error(curError.message);
 
-  if (unique.length === 0) return;
-
-  const { error: insError } = await supabase.from('planner_goal_vehicles').insert(
-    unique.map((vehicle_id) => ({
-      goal_id: goalId,
-      vehicle_id,
-      user_id: userId,
-    }))
+  const existing = (currentRows ?? []).map((row) =>
+    String((row as { vehicle_id: string }).vehicle_id)
   );
+  const { toRemove, toAdd } = diffGoalVehicleLinks(existing, desired);
 
-  if (insError) throw new Error(insError.message);
+  if (toRemove.length > 0) {
+    const { error: delError } = await supabase
+      .from('planner_goal_vehicles')
+      .delete()
+      .eq('goal_id', goalId)
+      .in('vehicle_id', toRemove);
+
+    if (delError) throw new Error(delError.message);
+  }
+
+  if (toAdd.length > 0) {
+    const { error: insError } = await supabase
+      .from('planner_goal_vehicles')
+      .insert(
+        toAdd.map((vehicle_id) => ({
+          goal_id: goalId,
+          vehicle_id,
+          user_id: userId,
+        }))
+      );
+
+    if (insError) throw new Error(insError.message);
+  }
+
+  return desired;
 }
 
 /** Active goals for one owner (self or paired partner via RLS). */
@@ -248,7 +308,7 @@ export async function createPlannerGoal(
   if (validationError) throw new Error(validationError);
 
   const notes = input.notes?.trim() ? input.notes.trim() : null;
-  const vehicleIds = input.vehicle_ids ?? [];
+  const vehicleIds = await filterActiveVehicleIds(input.vehicle_ids ?? []);
   // Linked goals ignore manual current_saved for display; store 0 when linked.
   const current_saved =
     vehicleIds.length > 0 ? 0 : (input.current_saved ?? 0);
@@ -272,7 +332,9 @@ export async function createPlannerGoal(
   if (error) throw new Error(error.message);
   const goal = mapGoal(data as Record<string, unknown>, []);
   if (vehicleIds.length > 0) {
-    await replaceGoalVehicles(userId, goal.id, vehicleIds);
+    await replaceGoalVehicles(userId, goal.id, vehicleIds, {
+      prefiltered: true,
+    });
   }
   return { ...goal, vehicle_ids: vehicleIds };
 }
@@ -295,7 +357,10 @@ export async function updatePlannerGoal(
     notes,
   };
 
-  const vehicleIds = input.vehicle_ids;
+  const vehicleIds =
+    input.vehicle_ids != null
+      ? await filterActiveVehicleIds(input.vehicle_ids)
+      : undefined;
   if (vehicleIds != null && vehicleIds.length > 0) {
     // Linked: don't rely on manual saved for display
     patch.current_saved = input.current_saved ?? 0;
@@ -316,8 +381,9 @@ export async function updatePlannerGoal(
   const userId = String((data as { user_id: string }).user_id);
   let links: string[] = [];
   if (vehicleIds != null) {
-    await replaceGoalVehicles(userId, id, vehicleIds);
-    links = vehicleIds;
+    links = await replaceGoalVehicles(userId, id, vehicleIds, {
+      prefiltered: true,
+    });
   } else {
     const map = await fetchLinksByGoalIds([id]);
     links = map.get(id) ?? [];
