@@ -75,7 +75,7 @@ export function GoalForm({
   onDelete,
   deleteBusy = false,
 }: Props) {
-  const { format } = useFormatMoney();
+  const { currency, format } = useFormatMoney();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [name, setName] = useState(initial?.name ?? '');
@@ -193,7 +193,7 @@ export function GoalForm({
           ))}
         </ChipRow>
 
-        <FieldLabel>Target amount (USD)</FieldLabel>
+        <FieldLabel>Target amount ({currency})</FieldLabel>
         <TextInput
           style={styles.input}
           value={targetAmount}
@@ -283,7 +283,7 @@ export function GoalForm({
 
         {allowCurrentSaved && !linked ? (
           <>
-            <FieldLabel>Current saved (USD)</FieldLabel>
+            <FieldLabel>Current saved ({currency})</FieldLabel>
             <TextInput
               style={styles.input}
               value={currentSaved}

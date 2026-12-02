@@ -21,6 +21,7 @@ import {
   type VehicleType,
 } from '@/constants/planner';
 import { fonts, radius, space, typography, type ThemeColors } from '@/constants/theme';
+import { useFormatMoney } from '@/hooks/useFormatMoney';
 import {
   formatAmountInput,
   parseAmountInput,
@@ -60,6 +61,7 @@ export function VehicleForm({
   onDelete,
   deleteBusy = false,
 }: Props) {
+  const { currency } = useFormatMoney();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [name, setName] = useState(initial?.name ?? '');
@@ -168,7 +170,9 @@ export function VehicleForm({
         </CaptionText>
 
         <FieldLabel>
-          {growth === 'shrink' ? 'Principal (USD)' : 'Balance (USD)'}
+          {growth === 'shrink'
+            ? `Principal (${currency})`
+            : `Balance (${currency})`}
         </FieldLabel>
         <TextInput
           style={styles.input}

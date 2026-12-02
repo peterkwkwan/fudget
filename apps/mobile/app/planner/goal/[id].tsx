@@ -71,7 +71,7 @@ function editParamOn(edit: string | string[] | undefined): boolean {
 export default function GoalDetailScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { format } = useFormatMoney();
+  const { currency, format } = useFormatMoney();
   const { id, edit } = useLocalSearchParams<{
     id: string;
     edit?: string | string[];
@@ -356,7 +356,7 @@ export default function GoalDetailScreen() {
             value={contribAmount}
             onChangeText={(v) => setContribAmount(formatAmountInput(v))}
             keyboardType="decimal-pad"
-            placeholder="Amount (USD)"
+            placeholder={`Amount (${currency})`}
             placeholderTextColor={colors.inkMuted}
           />
           <TextInput
