@@ -10,7 +10,6 @@ import {
   SlidersIcon,
   UserIcon,
 } from '@/components/icons';
-import { OfflineBanner } from '@/components/OfflineBanner';
 import { PartnerSection } from '@/components/PartnerSection';
 import { RestoreBackupBanner } from '@/components/RestoreBackupBanner';
 import {
@@ -25,7 +24,6 @@ import {
 import { Text } from '@/components/Themed';
 import { fonts, radius, space, type ThemeColors } from '@/constants/theme';
 import { useTheme } from '@/lib/ThemeProvider';
-import { useOfflineGates } from '@/hooks/useOfflineGates';
 import { useAuth } from '@/lib/auth';
 
 /** Public privacy policy (GitHub Pages → /docs). Same URL as Play Console. */
@@ -36,7 +34,6 @@ export default function AccountScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const { user, profile, signOut } = useAuth();
-  const { settingsBanner } = useOfflineGates();
   const { edges, scrollProps } = useScrollEdges();
   const insets = useSafeAreaInsets();
   const displayName = profile?.display_name?.trim() || 'Your account';
@@ -47,7 +44,6 @@ export default function AccountScreen() {
 
   return (
     <RNView style={styles.host}>
-      <OfflineBanner message={settingsBanner} />
       <ScrollEdgeHost edges={edges} style={styles.scrollHost}>
         <ScrollView
           style={styles.scroll}
