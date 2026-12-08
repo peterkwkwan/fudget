@@ -279,8 +279,8 @@ export function StatsMonthBody({
         </CaptionText>
       ) : pairLive ? (
         <CaptionText style={styles.scopeHint}>
-          Combined totals with {partnerName}. Open a category to see your
-          transactions; {partnerName} shows as one total.
+          Combined totals with {partnerName}. Open a category to see both of
+          your transactions listed together.
         </CaptionText>
       ) : null}
     </View>

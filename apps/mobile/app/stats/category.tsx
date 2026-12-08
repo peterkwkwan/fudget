@@ -16,7 +16,7 @@ import { usePartnerLink } from '@/hooks/usePartner';
 import { useOfflineGates } from '@/hooks/useOfflineGates';
 import {
   useCategoryDrilldown,
-  usePartnerCategoryTotal,
+  usePartnerCategoryTransactions,
 } from '@/hooks/useStats';
 import { STATS_OFFLINE_COPY } from '@/lib/offline/ux';
 import {
@@ -78,7 +78,7 @@ export default function CategoryDrilldownScreen() {
       enabled: boundsValid,
     });
 
-  const partner = usePartnerCategoryTotal({
+  const partnerTxns = usePartnerCategoryTransactions({
     type,
     category,
     start,
@@ -86,40 +86,46 @@ export default function CategoryDrilldownScreen() {
     enabled: partnerEnabled,
   });
 
-  const entries = useMemo(
-    () =>
-      buildCategoryDrilldownEntries({
-        transactions: data ?? [],
-        type,
-        category,
-        partnerName: partnerLink.data?.partnerDisplayName,
-        partnerTotal: partnerEnabled ? (partner.data ?? null) : null,
-      }),
-    [
-      data,
-      type,
-      category,
-      partnerLink.data?.partnerDisplayName,
-      partnerEnabled,
-      partner.data,
-    ]
-  );
-
   const partnerBlocking =
     partnerEnabled &&
-    partner.isLoading &&
-    partner.data == null &&
-    !partner.isError;
+    partnerTxns.isLoading &&
+    partnerTxns.data == null &&
+    !partnerTxns.isError;
   const showSpinner = boundsValid && (isLoading || linkPending || partnerBlocking);
-  const partnerFailed = partnerEnabled && partner.isError;
+  const partnerFailed = partnerEnabled && partnerTxns.isError;
   const partnerUnresolved = pairScope && (offline || partnerFailed);
+
+  const entries = useMemo(() => {
+    // Pair default: merge itemized partner rows when loaded.
+    // On partner fetch error / offline, keep own rows only.
+    const partnerTransactions = !partnerEnabled
+      ? null
+      : partnerTxns.data != null
+        ? partnerTxns.data
+        : null;
+
+    return buildCategoryDrilldownEntries({
+      transactions: data ?? [],
+      type,
+      category,
+      partnerName: partnerLink.data?.partnerDisplayName,
+      partnerTransactions,
+    });
+  }, [
+    data,
+    type,
+    category,
+    partnerLink.data?.partnerDisplayName,
+    partnerEnabled,
+    partnerTxns.data,
+  ]);
 
   const footer =
     pairScope && offline ? (
       <CaptionText style={styles.footer}>{STATS_OFFLINE_COPY}</CaptionText>
     ) : partnerFailed ? (
       <CaptionText style={styles.footer}>
-        Couldn’t load your partner’s category total.
+        Couldn’t load your partner’s transactions for this category.
       </CaptionText>
     ) : null;
 
@@ -169,28 +175,30 @@ export default function CategoryDrilldownScreen() {
                 onOpen={(id) => router.push(`/transaction/${id}`)}
               />
             )}
-            refreshing={isRefetching || partner.isRefetching}
+            refreshing={isRefetching || partnerTxns.isRefetching}
             onRefresh={() => {
               void refetch();
-              if (partnerEnabled) void partner.refetch();
+              if (partnerEnabled) void partnerTxns.refetch();
             }}
             contentContainerStyle={
               entries.length === 0 ? styles.emptyList : undefined
             }
-            ListFooterComponent={entries.length > 0 ? footer ?? undefined : undefined}
+            ListFooterComponent={
+              entries.length > 0 ? footer ?? undefined : undefined
+            }
             ListEmptyComponent={
               <View style={styles.empty}>
-                {partnerUnresolved ? (
+                {partnerUnresolved && (data?.length ?? 0) === 0 ? (
                   <>
                     <TitleText style={styles.emptyTitle}>
                       {offline
-                        ? 'Partner total needs a connection'
-                        : 'Couldn’t load partner total'}
+                        ? 'Partner transactions need a connection'
+                        : 'Couldn’t load partner transactions'}
                     </TitleText>
                     <CaptionText style={styles.emptyBody}>
                       {offline
                         ? STATS_OFFLINE_COPY
-                        : `Couldn’t load your partner’s total for ${category}.`}
+                        : `Couldn’t load your partner’s ${category} transactions.`}
                     </CaptionText>
                   </>
                 ) : (
@@ -238,12 +246,17 @@ function CategoryListRow({
     );
   }
 
+  const readOnly = Boolean(item.readOnly);
   return (
     <TransactionRow
       transaction={item.transaction}
-      pending={pendingIds.has(item.transaction.id)}
-      categoryFix={categoryFixIds.has(item.transaction.id)}
-      onPress={() => onOpen(item.transaction.id)}
+      ownerLabel={item.ownerLabel}
+      readOnly={readOnly}
+      pending={!readOnly && pendingIds.has(item.transaction.id)}
+      categoryFix={!readOnly && categoryFixIds.has(item.transaction.id)}
+      onPress={() => {
+        if (!readOnly) onOpen(item.transaction.id);
+      }}
     />
   );
 }

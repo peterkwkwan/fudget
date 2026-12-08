@@ -1,7 +1,6 @@
 /**
- * Pair Stats category list: the signed-in user's transactions stay
- * itemized; the partner is at most one aggregate row (name + category
- * total). This module never accepts or emits partner transaction rows.
+ * Pair Stats category list: itemize both partners' transactions by default.
+ * Partner rows stay online-only (never written to SQLite).
  */
 import type { TransactionType } from '@/constants/categories';
 
@@ -15,7 +14,14 @@ export type PartnerCategoryTotal = {
 };
 
 export type CategoryListEntry =
-  | { kind: 'transaction'; transaction: Transaction }
+  | {
+      kind: 'transaction';
+      transaction: Transaction;
+      /** Shown in the meta line (partner display name). */
+      ownerLabel?: string | null;
+      /** Partner rows are view-only — no edit navigation. */
+      readOnly?: boolean;
+    }
   | {
       kind: 'partner';
       id: typeof PARTNER_CATEGORY_ROW_ID;
@@ -59,18 +65,53 @@ export function partnerCategoryHasActivity(
   return total.count > 0 || total.sum !== 0;
 }
 
+function occurredMs(txn: Transaction): number {
+  const ms = new Date(txn.occurred_at).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function createdMs(txn: Transaction): number {
+  const ms = new Date(txn.created_at).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
 /**
- * Own rows keep their incoming order (newest first from the ledger).
- * The partner total, when present, is the first row so it stays visible
- * above that breakdown.
+ * Merge own + partner itemized rows, newest first.
+ * When `partnerTransactions` is set (including empty), that is the Pair
+ * default — no aggregate partner total row.
+ * Legacy: omit `partnerTransactions` and pass `partnerTotal` for one total row.
  */
 export function buildCategoryDrilldownEntries(params: {
   transactions: Transaction[];
   type: TransactionType;
   category: string;
   partnerName?: string | null;
+  partnerTransactions?: Transaction[] | null;
   partnerTotal?: PartnerCategoryTotal | null;
 }): CategoryListEntry[] {
+  if (params.partnerTransactions != null) {
+    const partnerName = partnerDisplayLabel(params.partnerName);
+    const own: CategoryListEntry[] = params.transactions.map((transaction) => ({
+      kind: 'transaction',
+      transaction,
+    }));
+    const partner: CategoryListEntry[] = params.partnerTransactions.map(
+      (transaction) => ({
+        kind: 'transaction',
+        transaction,
+        ownerLabel: partnerName,
+        readOnly: true,
+      })
+    );
+    return [...own, ...partner].sort((a, b) => {
+      if (a.kind !== 'transaction' || b.kind !== 'transaction') return 0;
+      const byOccurred =
+        occurredMs(b.transaction) - occurredMs(a.transaction);
+      if (byOccurred !== 0) return byOccurred;
+      return createdMs(b.transaction) - createdMs(a.transaction);
+    });
+  }
+
   const own: CategoryListEntry[] = params.transactions.map((transaction) => ({
     kind: 'transaction',
     transaction,

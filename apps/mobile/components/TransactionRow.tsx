@@ -27,6 +27,10 @@ type Props = {
   pending?: boolean;
   /** Push failed because this category is no longer allowed. */
   categoryFix?: boolean;
+  /** Optional owner chip in the meta line (Pair partner rows). */
+  ownerLabel?: string | null;
+  /** View-only row (partner txns) — no press / edit. */
+  readOnly?: boolean;
 };
 
 export function TransactionRow({
@@ -39,6 +43,8 @@ export function TransactionRow({
   hideSeparator = false,
   pending = false,
   categoryFix = false,
+  ownerLabel = null,
+  readOnly = false,
 }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -63,9 +69,11 @@ export function TransactionRow({
       : transaction.type === 'expense'
         ? 'Expense'
         : 'Transfer';
+  const owner = ownerLabel?.trim() ? ownerLabel.trim() : null;
   const metaParts = [
     ...(hideDate ? [] : [dateLabel]),
     typeLabel,
+    ...(owner ? [owner] : []),
     ...(transaction.recurring_series_id ? ['Recurring'] : []),
   ];
   /** RN (esp. web/emulator) often fires onPress on finger-up after onLongPress. */
@@ -73,33 +81,40 @@ export function TransactionRow({
 
   return (
     <Pressable
-      onPress={() => {
-        if (suppressPressAfterLongPress.current) {
-          suppressPressAfterLongPress.current = false;
-          return;
-        }
-        onPress();
-      }}
+      disabled={readOnly}
+      onPress={
+        readOnly
+          ? undefined
+          : () => {
+              if (suppressPressAfterLongPress.current) {
+                suppressPressAfterLongPress.current = false;
+                return;
+              }
+              onPress();
+            }
+      }
       onLongPress={
-        onLongPress
-          ? () => {
+        readOnly || !onLongPress
+          ? undefined
+          : () => {
               suppressPressAfterLongPress.current = true;
               onLongPress();
             }
-          : undefined
       }
       delayLongPress={600}
       style={({ pressed }) => [
         styles.row,
         hideSeparator && styles.rowNoSeparator,
         selected && styles.selected,
-        pressed && !selected && styles.pressed,
+        pressed && !selected && !readOnly && styles.pressed,
       ]}
-      accessibilityRole="button"
+      accessibilityRole={readOnly ? 'text' : 'button'}
       accessibilityState={{ selected: selectionMode ? selected : undefined }}
       accessibilityLabel={`${transaction.category}, ${formatAmount(transaction)}, ${dateLabel}${
-        categoryFix ? ', category needs a fix' : pending ? ', pending sync' : ''
-      }${selectionMode ? (selected ? ', selected' : ', not selected') : ''}`}
+        owner ? `, ${owner}` : ''
+      }${categoryFix ? ', category needs a fix' : pending ? ', pending sync' : ''}${
+        selectionMode ? (selected ? ', selected' : ', not selected') : ''
+      }`}
     >
       {selectionMode ? (
         <View

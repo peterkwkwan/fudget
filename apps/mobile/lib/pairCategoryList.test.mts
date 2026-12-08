@@ -1,5 +1,5 @@
 /**
- * Pair category drill-down: own rows stay itemized; partner is one label.
+ * Pair category drill-down: own + partner itemized rows by default.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -79,14 +79,55 @@ describe('buildCategoryDrilldownEntries', () => {
     occurred_at: '2026-11-03T00:00:00.000Z',
     note: 'market',
   });
+  const partnerOlder = txn({
+    id: 'partner-old',
+    user_id: 'user-partner',
+    amount: 20,
+    category: 'Groceries',
+    occurred_at: '2026-11-02T00:00:00.000Z',
+    note: 'partner shop',
+  });
+  const partnerNewer = txn({
+    id: 'partner-new',
+    user_id: 'user-partner',
+    amount: 5,
+    category: 'Groceries',
+    occurred_at: '2026-11-04T00:00:00.000Z',
+  });
 
-  it('keeps the personal breakdown and order when the partner has nothing', () => {
+  it('merges own and partner rows newest first by default', () => {
+    const entries = buildCategoryDrilldownEntries({
+      transactions: [newer, older],
+      type: 'expense',
+      category: 'Groceries',
+      partnerName: '  Alex  ',
+      partnerTransactions: [partnerNewer, partnerOlder],
+    });
+    assert.deepEqual(
+      entries.map((entry) => {
+        if (entry.kind !== 'transaction') return entry.kind;
+        return {
+          id: entry.transaction.id,
+          owner: entry.ownerLabel ?? null,
+          readOnly: Boolean(entry.readOnly),
+        };
+      }),
+      [
+        { id: 'partner-new', owner: 'Alex', readOnly: true },
+        { id: 'own-new', owner: null, readOnly: false },
+        { id: 'partner-old', owner: 'Alex', readOnly: true },
+        { id: 'own-old', owner: null, readOnly: false },
+      ]
+    );
+  });
+
+  it('keeps own-only when partnerTransactions is null', () => {
     const entries = buildCategoryDrilldownEntries({
       transactions: [newer, older],
       type: 'expense',
       category: 'Groceries',
       partnerName: 'Alex',
-      partnerTotal: { sum: 0, count: 0 },
+      partnerTransactions: null,
     });
     assert.deepEqual(
       entries.map((entry) =>
@@ -96,51 +137,40 @@ describe('buildCategoryDrilldownEntries', () => {
     );
   });
 
-  it('puts one partner total ahead of the same itemized rows', () => {
+  it('can be only partner rows when you have nothing in the category', () => {
+    const entries = buildCategoryDrilldownEntries({
+      transactions: [],
+      type: 'expense',
+      category: 'Groceries',
+      partnerName: null,
+      partnerTransactions: [partnerNewer],
+    });
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0]?.kind, 'transaction');
+    if (entries[0]?.kind === 'transaction') {
+      assert.equal(entries[0].transaction.id, 'partner-new');
+      assert.equal(entries[0].ownerLabel, 'Partner');
+      assert.equal(entries[0].readOnly, true);
+    }
+  });
+
+  it('still supports the legacy aggregate partner total row', () => {
     const entries = buildCategoryDrilldownEntries({
       transactions: [newer, older],
       type: 'expense',
       category: 'Groceries',
-      partnerName: '  Alex  ',
+      partnerName: 'Alex',
       partnerTotal: { sum: 40, count: 3 },
     });
     assert.equal(entries[0]?.kind, 'partner');
     if (entries[0]?.kind !== 'partner') return;
     assert.equal(entries[0].id, PARTNER_CATEGORY_ROW_ID);
     assert.equal(entries[0].label, 'Alex · Groceries total');
-    assert.equal(entries[0].sum, 40);
-    assert.equal(entries[0].type, 'expense');
-    assert.deepEqual(Object.keys(entries[0]).sort(), [
-      'id',
-      'kind',
-      'label',
-      'sum',
-      'type',
-    ]);
     assert.deepEqual(
       entries.slice(1).map((entry) =>
         entry.kind === 'transaction' ? entry.transaction.id : entry.id
       ),
       ['own-new', 'own-old']
     );
-    const own = entries[1];
-    if (own?.kind === 'transaction') {
-      assert.equal(own.transaction.note, 'market');
-    }
-  });
-
-  it('can be only the partner line when you have no rows in the category', () => {
-    const entries = buildCategoryDrilldownEntries({
-      transactions: [],
-      type: 'income',
-      category: 'Salary',
-      partnerName: null,
-      partnerTotal: { sum: 1000, count: 1 },
-    });
-    assert.equal(entries.length, 1);
-    assert.equal(entries[0]?.kind, 'partner');
-    if (entries[0]?.kind === 'partner') {
-      assert.equal(entries[0].label, 'Partner · Salary total');
-    }
   });
 });

@@ -1,4 +1,5 @@
 import type { TransactionType } from '@/constants/categories';
+import { DEFAULT_CURRENCY } from '@/constants/currencies';
 import { isOnOrBeforeLocalToday } from '@/lib/dates';
 import {
   parsePartnerCategoryTotal,
@@ -8,6 +9,27 @@ import type { TrendBucket } from '@/lib/periods';
 import { listTransactions, type Transaction } from '@/lib/transactions';
 
 import { supabase } from './supabase';
+
+function mapPartnerCategoryTxnRow(row: Record<string, unknown>): Transaction {
+  return {
+    id: String(row.id),
+    user_id: String(row.user_id),
+    amount: Number(row.amount),
+    type: row.type as Transaction['type'],
+    category: String(row.category),
+    note: (row.note as string | null) ?? null,
+    currency: String(row.currency ?? DEFAULT_CURRENCY),
+    occurred_at: String(row.occurred_at),
+    recurring_series_id: (row.recurring_series_id as string | null) ?? null,
+    occurrence_key: (row.occurrence_key as string | null) ?? null,
+    vehicle_id: (row.vehicle_id as string | null) ?? null,
+    transfer_to_vehicle_id:
+      (row.transfer_to_vehicle_id as string | null) ?? null,
+    deleted_at: (row.deleted_at as string | null) ?? null,
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  };
+}
 
 export type StatsMetric = 'expense' | 'income' | 'net';
 
@@ -167,8 +189,8 @@ export async function fetchAggregateCategoryTotals(
 }
 
 /**
- * Partner share of one category. Sum and count only — never txn rows.
- * Caller lists their own rows separately.
+ * Partner share of one category. Sum and count only.
+ * Prefer `fetchPartnerCategoryTransactions` for Pair drill-down lists.
  */
 export async function fetchPartnerCategoryTotal(params: {
   type: TransactionType;
@@ -193,6 +215,35 @@ export async function fetchPartnerCategoryTotal(params: {
     | undefined;
 
   return parsePartnerCategoryTotal(row);
+}
+
+/**
+ * Itemized partner transactions for one category (Pair drill-down).
+ * Online only — not written to SQLite.
+ */
+export async function fetchPartnerCategoryTransactions(params: {
+  type: TransactionType;
+  category: string;
+  start: Date;
+  end: Date;
+}): Promise<Transaction[]> {
+  const { data, error } = await supabase.rpc(
+    'stats_partner_category_transactions',
+    {
+      p_type: params.type,
+      p_category: params.category,
+      p_start: params.start.toISOString(),
+      p_end: params.end.toISOString(),
+    }
+  );
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return ((data ?? []) as Record<string, unknown>[]).map(
+    mapPartnerCategoryTxnRow
+  );
 }
 
 /** Pair period totals — aggregates only. */
@@ -298,6 +349,20 @@ export const statsKeys = {
     [
       ...statsKeys.aggregate(),
       'partner-category',
+      type,
+      category,
+      startIso,
+      endIso,
+    ] as const,
+  partnerCategoryTransactions: (
+    type: TransactionType,
+    category: string,
+    startIso: string,
+    endIso: string
+  ) =>
+    [
+      ...statsKeys.aggregate(),
+      'partner-category-txns',
       type,
       category,
       startIso,

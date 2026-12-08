@@ -20,6 +20,7 @@ import {
   fetchAggregateTotals,
   fetchAggregateTrend,
   fetchPartnerCategoryTotal,
+  fetchPartnerCategoryTransactions,
   fetchPersonalCategoryTotals,
   fetchPersonalTotals,
   fetchPersonalTrend,
@@ -525,7 +526,7 @@ export function useAggregateTrend(
 
 /**
  * Partner category total for Pair drill-down. Online only — callers
- * disable while offline or unpaired. Returns sum and count, never rows.
+ * disable while offline or unpaired. Prefer itemized rows for the list UI.
  */
 export function usePartnerCategoryTotal(params: {
   type: TransactionType;
@@ -550,6 +551,42 @@ export function usePartnerCategoryTotal(params: {
     ),
     queryFn: () =>
       fetchPartnerCategoryTotal({
+        type: params.type,
+        category: params.category,
+        start: params.start,
+        end: params.end,
+      }),
+    enabled: params.enabled !== false && Boolean(params.category),
+  });
+}
+
+/**
+ * Itemized partner transactions for Pair category drill-down.
+ * Online only — never mirrored into SQLite.
+ */
+export function usePartnerCategoryTransactions(params: {
+  type: TransactionType;
+  category: string;
+  start: Date;
+  end: Date;
+  enabled?: boolean;
+}) {
+  const startIso = Number.isNaN(params.start.getTime())
+    ? ''
+    : params.start.toISOString();
+  const endIso = Number.isNaN(params.end.getTime())
+    ? ''
+    : params.end.toISOString();
+
+  return useQuery({
+    queryKey: statsKeys.partnerCategoryTransactions(
+      params.type,
+      params.category,
+      startIso,
+      endIso
+    ),
+    queryFn: () =>
+      fetchPartnerCategoryTransactions({
         type: params.type,
         category: params.category,
         start: params.start,
