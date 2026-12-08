@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
+import { AppState, type AppStateStatus } from 'react-native';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
@@ -28,3 +29,17 @@ export const supabase = createClient(
     },
   }
 );
+
+// React Native has no page visibility API. Start/stop the refresh ticker with
+// AppState so tokens renew in the foreground and we stop hammering when backgrounded.
+AppState.addEventListener('change', (state: AppStateStatus) => {
+  if (state === 'active') {
+    void supabase.auth.startAutoRefresh();
+  } else {
+    void supabase.auth.stopAutoRefresh();
+  }
+});
+
+if (AppState.currentState === 'active') {
+  void supabase.auth.startAutoRefresh();
+}

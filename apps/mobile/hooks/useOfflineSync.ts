@@ -35,9 +35,9 @@ const RETRY_MS = 10_000;
  * flush arms this same timer (they no longer run a one-shot syncNow alone).
  */
 export function useOfflineTransactionSync() {
-  const { session } = useAuth();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
-  const userId = session?.user?.id;
+  const userId = user?.id;
 
   useEffect(() => {
     if (!OFFLINE_TXNS_ENABLED || !userId) return;

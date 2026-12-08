@@ -11,15 +11,15 @@ import { useAuth } from '@/lib/auth';
  * lib/auth.tsx). Expo Router joins host+pathname → `/auth/callback`. Without
  * this screen, Google sign-in lands on +not-found (“Oops!”).
  *
- * Tokens are applied by AuthProvider; once `session` exists, send the user to
+ * Tokens are applied by AuthProvider; once local `user` exists, send them to
  * `/` → `(tabs)/index` (Transactions).
  */
 export default function AuthCallbackScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { session } = useAuth();
+  const { user } = useAuth();
 
-  if (session) {
+  if (user) {
     return <Redirect href="/" />;
   }
 

@@ -20,8 +20,8 @@ const EMPTY: OfflineUxStatus = {
  * The query does not run while the flag is off, so SQLite stays closed.
  */
 export function useSyncStatus() {
-  const { session } = useAuth();
-  const userId = session?.user?.id;
+  const { user } = useAuth();
+  const userId = user?.id;
 
   const query = useQuery({
     queryKey: offlineUxKeys.status(userId ?? 'signed-out'),

@@ -8,10 +8,22 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 
+import {
+  parseLocalAuthUser,
+  shouldKeepLocalIdentity,
+  snapshotFromSession,
+  type LocalAuthUser,
+} from '@/lib/localAuthSnapshot';
+import {
+  clearLocalAuthSnapshot,
+  loadLocalAuthSnapshot,
+  saveLocalAuthSnapshot,
+} from '@/lib/localAuthSnapshotStore';
 import { OFFLINE_TXNS_ENABLED } from '@/lib/offline/flag';
 import { logOffline } from '@/lib/offline/log';
 
@@ -84,37 +96,100 @@ async function createSessionFromUrl(url: string) {
   return data.session;
 }
 
+function asAuthUser(user: LocalAuthUser | User): User {
+  return user as User;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const explicitSignOutRef = useRef(false);
+  const hasSnapshotRef = useRef(false);
+  const profileRef = useRef<Profile | null>(null);
+  profileRef.current = profile;
 
-  const syncProfile = useCallback(async (user: User | null) => {
-    if (!user) {
-      setProfile(null);
-      return;
-    }
-    const next = await ensureProfile(user);
-    setProfile(next);
-  }, []);
+  const persistIdentity = useCallback(
+    async (nextUser: User, nextProfile: Profile | null) => {
+      const localUser = parseLocalAuthUser(nextUser);
+      if (!localUser) return;
+      hasSnapshotRef.current = true;
+      await saveLocalAuthSnapshot(
+        snapshotFromSession({ user: localUser, profile: nextProfile })
+      );
+    },
+    []
+  );
+
+  const syncProfile = useCallback(
+    async (nextUser: User | null) => {
+      if (!nextUser) return;
+      const next = await ensureProfile(nextUser);
+      // Offline / network failure returns null — keep the last good profile.
+      if (!next) return;
+      setProfile(next);
+      await persistIdentity(nextUser, next);
+    },
+    [persistIdentity]
+  );
 
   useEffect(() => {
     let mounted = true;
 
-    // Splash waits on fonts + session only. Profile network sync runs in
-    // the background so a slow radio does not hold the native splash.
-    supabase.auth.getSession().then(({ data }) => {
+    // Splash: restore local identity first so offline cold start does not wait
+    // on a JWT refresh that can hang ~30s then clear the session.
+    void (async () => {
+      const snapshot = await loadLocalAuthSnapshot();
       if (!mounted) return;
-      setSession(data.session);
-      setLoading(false);
-      void syncProfile(data.session?.user ?? null);
-    });
+      if (snapshot) {
+        hasSnapshotRef.current = true;
+        setUser(asAuthUser(snapshot.user));
+        if (snapshot.profile) setProfile(snapshot.profile);
+        setLoading(false);
+      }
+
+      const { data } = await supabase.auth.getSession();
+      if (!mounted) return;
+      if (data.session) {
+        setSession(data.session);
+        setUser(data.session.user);
+        setLoading(false);
+        void persistIdentity(
+          data.session.user,
+          profileRef.current ?? snapshot?.profile ?? null
+        );
+        void syncProfile(data.session.user);
+        return;
+      }
+      if (!snapshot) setLoading(false);
+    })();
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      void syncProfile(nextSession?.user ?? null);
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (nextSession) {
+        explicitSignOutRef.current = false;
+        setSession(nextSession);
+        setUser(nextSession.user);
+        void persistIdentity(nextSession.user, profileRef.current);
+        void syncProfile(nextSession.user);
+        return;
+      }
+
+      setSession(null);
+      const keep = shouldKeepLocalIdentity({
+        hasSnapshot: hasSnapshotRef.current,
+        explicitSignOut: explicitSignOutRef.current,
+      });
+      if (keep) {
+        // Live JWT gone (often offline refresh). Keep local user/profile.
+        return;
+      }
+      if (event === 'SIGNED_OUT' || explicitSignOutRef.current) {
+        setUser(null);
+        setProfile(null);
+      }
     });
 
     const linkingSub = Linking.addEventListener('url', ({ url }) => {
@@ -128,7 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       subscription.unsubscribe();
       linkingSub.remove();
     };
-  }, [syncProfile]);
+  }, [persistIdentity, syncProfile]);
 
   const signInWithGoogle = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -173,8 +248,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const userId = session?.user?.id;
+  const userId = user?.id;
   const signOut = useCallback(async () => {
+    explicitSignOutRef.current = true;
+    hasSnapshotRef.current = false;
+    await clearLocalAuthSnapshot();
     if (OFFLINE_TXNS_ENABLED && userId) {
       try {
         const { clearOfflineUser } = await import('@/lib/offline/syncEngine');
@@ -184,17 +262,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     await supabase.auth.signOut();
+    setSession(null);
+    setUser(null);
     setProfile(null);
   }, [userId]);
 
   const refreshProfile = useCallback(async () => {
-    await syncProfile(session?.user ?? null);
-  }, [session?.user, syncProfile]);
+    await syncProfile(user);
+  }, [user, syncProfile]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
-      user: session?.user ?? null,
+      user,
       profile,
       loading,
       configured: isSupabaseConfigured,
@@ -202,7 +282,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       refreshProfile,
     }),
-    [session, profile, loading, signInWithGoogle, signOut, refreshProfile]
+    [session, user, profile, loading, signInWithGoogle, signOut, refreshProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

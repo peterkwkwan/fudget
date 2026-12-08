@@ -39,11 +39,11 @@ export function invalidateAllProductQueries(
 }
 
 export function useAccountBackupStatus() {
-  const { session } = useAuth();
+  const { user } = useAuth();
   return useQuery({
     queryKey: accountBackupKeys.status(),
     queryFn: getAccountBackupStatus,
-    enabled: Boolean(session),
+    enabled: Boolean(user),
   });
 }
 

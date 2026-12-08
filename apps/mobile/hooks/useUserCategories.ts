@@ -18,8 +18,8 @@ import {
 } from '@/lib/userCategories';
 
 export function useUserCategories() {
-  const { session } = useAuth();
-  const userId = session?.user?.id;
+  const { user } = useAuth();
+  const userId = user?.id;
   return useQuery({
     queryKey: userCategoryKeys.list(),
     queryFn: async () => {
@@ -32,7 +32,7 @@ export function useUserCategories() {
         new Date().toISOString()
       );
     },
-    enabled: Boolean(session),
+    enabled: Boolean(userId),
   });
 }
 
