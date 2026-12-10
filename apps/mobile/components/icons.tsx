@@ -1,3 +1,4 @@
+import { ArrowLeft, Search, X } from 'lucide-react-native';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 type IconProps = {
@@ -654,6 +655,33 @@ export function CalendarIcon({ color, size = 16, style }: IconProps) {
           backgroundColor: color,
         }}
       />
+    </View>
+  );
+}
+
+/** Magnifying glass — Transactions Search entry + field. */
+export function SearchIcon({ color, size = 18, style }: IconProps) {
+  return (
+    <View style={[{ width: size, height: size }, style]}>
+      <Search color={color} size={size} strokeWidth={2} />
+    </View>
+  );
+}
+
+/** Straight back arrow for Search screen header. */
+export function ArrowLeftIcon({ color, size = 20, style }: IconProps) {
+  return (
+    <View style={[{ width: size, height: size }, style]}>
+      <ArrowLeft color={color} size={size} strokeWidth={2} />
+    </View>
+  );
+}
+
+/** Clear-query X inside the Search field. */
+export function CloseIcon({ color, size = 18, style }: IconProps) {
+  return (
+    <View style={[{ width: size, height: size }, style]}>
+      <X color={color} size={size} strokeWidth={2} />
     </View>
   );
 }
