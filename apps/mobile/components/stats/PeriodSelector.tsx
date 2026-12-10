@@ -1,7 +1,7 @@
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Dimensions,
   Modal,
@@ -56,6 +56,8 @@ export type PeriodSelectorProps = {
    * Stats puts the mode dropdown on this row; Transactions passes title only.
    */
   pageTitle?: string;
+  /** Right of the page title (e.g. Transactions Search chip). */
+  pageTitleAccessory?: ReactNode;
   /** Required when showModeMenu (Stats Period mode). */
   customStart?: Date;
   customEnd?: Date;
@@ -91,6 +93,7 @@ export function PeriodSelector({
   onCustomEndChange,
   showModeMenu = true,
   pageTitle,
+  pageTitleAccessory,
   swipeMotion = null,
   onSwipeStep,
 }: PeriodSelectorProps) {
@@ -200,6 +203,7 @@ export function PeriodSelector({
           >
             {pageTitle}
           </PageTitleText>
+          {pageTitleAccessory}
           {modeTrigger}
         </View>
       ) : null}

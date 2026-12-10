@@ -24,12 +24,13 @@ import {
   MonthCardPager,
   type MonthCardPagerHandle,
 } from '@/components/MonthCardPager';
+import { SearchIcon } from '@/components/icons';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { PeriodSelector } from '@/components/stats/PeriodSelector';
 import { StrongText } from '@/components/StyledText';
 import { TransactionsMonthBody } from '@/components/TransactionsMonthBody';
 import { TxnSelectionHeader } from '@/components/TxnSelectionHeader';
-import { radius, space, type ThemeColors } from '@/constants/theme';
+import { fonts, radius, space, type ThemeColors } from '@/constants/theme';
 import { useTheme } from '@/lib/ThemeProvider';
 import {
   useBulkPatchTransactions,
@@ -353,6 +354,20 @@ export default function TransactionsScreen() {
             timeZone={timeZone}
             showModeMenu={false}
             pageTitle="Transactions"
+            pageTitleAccessory={
+              <Pressable
+                style={({ pressed }) => [
+                  styles.searchChip,
+                  pressed && styles.searchChipPressed,
+                ]}
+                onPress={() => router.push('/transaction/search')}
+                accessibilityRole="button"
+                accessibilityLabel="Search transactions"
+              >
+                <SearchIcon color={colors.green[700]} size={18} />
+                <StrongText style={styles.searchChipLabel}>Search</StrongText>
+              </Pressable>
+            }
             swipeMotion={swipeMotion}
             onSwipeStep={onSwipeStep}
             onFocusChange={setFocus}
@@ -458,6 +473,27 @@ function createStyles(colors: ThemeColors) {
   },
   menuItemText: {
     color: colors.ink,
+  },
+  searchChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    flexShrink: 0,
+  },
+  searchChipPressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  searchChipLabel: {
+    color: colors.green[700],
+    fontFamily: fonts.bodyStrong,
+    fontSize: 14,
+    lineHeight: 19,
   },
 });
 }
