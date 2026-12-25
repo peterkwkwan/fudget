@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -86,7 +86,7 @@ export type StatsMonthBodyProps = {
  * Full Stats period UI for one focus (month card or non-month settled view).
  * MonthCardPager mounts only the focused month (blank flanks during swipe).
  */
-export function StatsMonthBody({
+export const StatsMonthBody = memo(function StatsMonthBody({
   focus,
   preset,
   timeZone,
@@ -448,7 +448,7 @@ export function StatsMonthBody({
       </ScrollView>
     </ScrollEdgeHost>
   );
-}
+});
 
 function createStyles(colors: ThemeColors) {
   return {

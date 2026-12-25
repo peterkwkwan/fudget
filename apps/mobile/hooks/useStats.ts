@@ -415,7 +415,11 @@ export function useAggregateStats(
   useFocusEffect(
     useCallback(() => {
       if (!enabledRef.current) return;
-      void queryClient.invalidateQueries({ queryKey: statsKeys.aggregate() });
+      // Keep cached Pair months on screen; refresh active observers in the background.
+      void queryClient.refetchQueries({
+        queryKey: statsKeys.aggregate(),
+        type: 'active',
+      });
     }, [queryClient])
   );
 

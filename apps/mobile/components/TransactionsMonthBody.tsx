@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import {
   FlatList,
   Pressable,
@@ -75,7 +75,7 @@ export type TransactionsMonthBodyProps = {
  * Full Transactions month UI for one calendar month.
  * MonthCardPager mounts only the focused month (blank flanks during swipe).
  */
-export function TransactionsMonthBody({
+export const TransactionsMonthBody = memo(function TransactionsMonthBody({
   focus,
   monthRows,
   upcoming,
@@ -335,7 +335,7 @@ export function TransactionsMonthBody({
       )}
     </ScrollEdgeHost>
   );
-}
+});
 
 function dayNetColor(tone: DayNetTone, colors: ThemeColors): string {
   if (tone === 'income') return colors.income;

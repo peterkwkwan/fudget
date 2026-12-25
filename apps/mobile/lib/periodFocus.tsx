@@ -1,8 +1,10 @@
+import { useIsFocused } from 'expo-router';
 import {
   createContext,
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -57,4 +59,19 @@ export function usePeriodFocus(): PeriodFocusContextValue {
     throw new Error('usePeriodFocus must be used within PeriodFocusProvider');
   }
   return value;
+}
+
+/**
+ * Shared month, held still while this tab is blurred.
+ * Expo Router tabs ignore freezeOnBlur, so the hidden screen would otherwise
+ * rebuild on every swipe of the focused tab. Catch up on the next focus.
+ */
+export function useTabPeriodFocus(): PeriodFocusContextValue & {
+  isFocused: boolean;
+} {
+  const { focus, setFocus } = usePeriodFocus();
+  const isFocused = useIsFocused();
+  const latched = useRef(focus);
+  if (isFocused) latched.current = focus;
+  return { focus: latched.current, setFocus, isFocused };
 }

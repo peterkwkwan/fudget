@@ -55,7 +55,7 @@ export function useStatsMonthContentReady(args: {
     // QueryCache#notify can run during a child useQuery render. Defer setState.
     let cancelled = false;
     let scheduled = false;
-    const unsub = queryClient.getQueryCache().subscribe(() => {
+    const bump = () => {
       if (scheduled || cancelled) return;
       scheduled = true;
       queueMicrotask(() => {
@@ -63,7 +63,10 @@ export function useStatsMonthContentReady(args: {
         if (cancelled) return;
         setCacheEpoch((n) => n + 1);
       });
-    });
+    };
+    const unsub = queryClient.getQueryCache().subscribe(bump);
+    // A fill can land between the not-ready render and this subscribe.
+    bump();
     return () => {
       cancelled = true;
       unsub();

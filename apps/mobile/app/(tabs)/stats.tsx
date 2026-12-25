@@ -29,7 +29,7 @@ import { usePartnerLink } from '@/hooks/usePartner';
 import { type StatsScope } from '@/hooks/useStats';
 import { useAuth } from '@/lib/auth';
 import { useFormatMoney } from '@/hooks/useFormatMoney';
-import { usePeriodFocus } from '@/lib/periodFocus';
+import { useTabPeriodFocus } from '@/lib/periodFocus';
 import { PeriodNavHeader } from '@/lib/periodHeader';
 import {
   currentPeriodFocus,
@@ -60,7 +60,7 @@ export default function StatsScreen() {
 
   const [scope, setScope] = useState<StatsScope>('personal');
   const [preset, setPreset] = useState<PeriodPreset>('month');
-  const { focus, setFocus } = usePeriodFocus();
+  const { focus, setFocus, isFocused } = useTabPeriodFocus();
   const [customStart, setCustomStart] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -139,7 +139,7 @@ export default function StatsScreen() {
     timeZone,
     pieType,
     trendMetric,
-    enabled: preset === 'month' && isPaired,
+    enabled: isFocused && preset === 'month' && isPaired,
   });
 
   const contentReady = useStatsMonthContentReady({

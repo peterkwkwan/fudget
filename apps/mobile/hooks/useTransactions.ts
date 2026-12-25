@@ -138,7 +138,11 @@ export function useTransactionList(focus?: PeriodFocus) {
 
   useFocusEffect(
     useCallback(() => {
-      void queryClient.invalidateQueries({ queryKey: transactionKeys.list() });
+      // SQLite path: writes, sync, and catch-up already invalidate the list.
+      // Re-reading the whole mirror on every tab focus stalls Transactions.
+      if (!OFFLINE_TXNS_ENABLED) {
+        void queryClient.invalidateQueries({ queryKey: transactionKeys.list() });
+      }
       if (!OFFLINE_TXNS_ENABLED || !userId) return;
       void queryClient.invalidateQueries({ queryKey: offlineUxKeys.all });
       if (skipFirstFocusSync.current) {
