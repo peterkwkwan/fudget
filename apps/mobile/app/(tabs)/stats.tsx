@@ -184,7 +184,7 @@ export default function StatsScreen() {
         partnerLoading={partnerLink.isLoading}
         onPartnerRefetch={onPartnerRefetch}
         formatSigned={formatSigned}
-        active
+        active={isFocused}
         onGoToThisMonth={goToThisMonth}
         customStart={customStart}
         customEnd={customEnd}

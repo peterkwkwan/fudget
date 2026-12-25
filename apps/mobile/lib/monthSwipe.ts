@@ -20,10 +20,10 @@ export const MONTH_CARD_SNAP_RATIO = 0.28;
 export const MONTH_CARD_VELOCITY_PX = 700;
 
 /** Snap / chevron slide length. */
-export const MONTH_CARD_SNAP_MS = 240;
+export const MONTH_CARD_SNAP_MS = 160;
 
 /** Blank → full/empty content fade after the focused month is ready. */
-export const MONTH_FILL_FADE_MS = 180;
+export const MONTH_FILL_FADE_MS = 80;
 
 /**
  * Legacy short-drag threshold (tests + older call sites).

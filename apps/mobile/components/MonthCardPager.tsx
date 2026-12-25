@@ -234,6 +234,11 @@ export const MonthCardPager = forwardRef<
       fillOpacity.value = 0;
       return;
     }
+    // Warm month: stay visible. Fade only after a real blank wait.
+    if (fillOpacity.value >= 1) {
+      fillOpacity.value = 1;
+      return;
+    }
     fillOpacity.value = withTiming(1, {
       duration: MONTH_FILL_FADE_MS,
       easing: easeOut,

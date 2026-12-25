@@ -8,6 +8,7 @@ import { zonedMidnight, zonedYmd } from '@/lib/dates';
 import type { TrendBucket } from '@/lib/periods';
 import {
   filterTransactionsVisible,
+  indexTransactionsByLocalMonth,
   type Transaction,
 } from '@/lib/transactionModel';
 import { weekdayMon0 } from '@/lib/transactionsDateView';
@@ -19,9 +20,52 @@ import type {
   TrendPoint,
 } from './stats';
 
+const statsMonthIndexCache = new WeakMap<
+  Transaction[],
+  { timeZone: string; index: Map<string, Transaction[]> }
+>();
+
+function statsMonthIndex(
+  rows: Transaction[],
+  timeZone: string
+): Map<string, Transaction[]> {
+  const hit = statsMonthIndexCache.get(rows);
+  if (hit?.timeZone === timeZone) return hit.index;
+  const index = indexTransactionsByLocalMonth(rows, timeZone);
+  statsMonthIndexCache.set(rows, { timeZone, index });
+  return index;
+}
+
+/** Month buckets that can overlap `[start, end)` in `timeZone`. */
+function rowsInLocalMonthRange(
+  rows: Transaction[],
+  start: Date,
+  end: Date,
+  timeZone: string
+): Transaction[] {
+  if (!(end.getTime() > start.getTime())) return [];
+  const index = statsMonthIndex(rows, timeZone);
+  const first = zonedYmd(start, timeZone);
+  const last = zonedYmd(new Date(end.getTime() - 1), timeZone);
+  const out: Transaction[] = [];
+  let year = first.year;
+  let month = first.month;
+  while (year < last.year || (year === last.year && month <= last.month)) {
+    const bucket = index.get(`${year}-${month}`);
+    if (bucket) out.push(...bucket);
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  return out;
+}
+
 /**
  * Soft-deleted already omitted by the local list. Recurring ≤ local today;
  * one-offs may be future. Then clip to [start, end).
+ * Uses the local-month index so a swipe aggregates that window, not all history.
  */
 export function filterStatsTransactions(
   rows: Transaction[],
@@ -32,7 +76,11 @@ export function filterStatsTransactions(
 ): Transaction[] {
   const startMs = start.getTime();
   const endMs = end.getTime();
-  return filterTransactionsVisible(rows, timeZone, now).filter((t) => {
+  return filterTransactionsVisible(
+    rowsInLocalMonthRange(rows, start, end, timeZone),
+    timeZone,
+    now
+  ).filter((t) => {
     const occurred = new Date(t.occurred_at).getTime();
     if (Number.isNaN(occurred)) return false;
     return occurred >= startMs && occurred < endMs;

@@ -52,8 +52,8 @@ test('adjacentMonthFocuses returns prev and next', () => {
 });
 
 test('fill fade is a short blank-to-content transition', () => {
-  assert.ok(MONTH_FILL_FADE_MS >= 150);
-  assert.ok(MONTH_FILL_FADE_MS <= 200);
+  assert.ok(MONTH_FILL_FADE_MS >= 50);
+  assert.ok(MONTH_FILL_FADE_MS <= 120);
 });
 
 test('monthStepDirection compares calendar months', () => {

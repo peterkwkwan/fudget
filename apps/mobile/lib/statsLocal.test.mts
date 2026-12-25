@@ -97,6 +97,49 @@ describe('filterStatsTransactions', () => {
       ['due']
     );
   });
+
+  it('matches a full-list clip when history spans other months', () => {
+    const rows = [
+      txn({
+        id: 'sep',
+        amount: 1,
+        type: 'expense',
+        category: 'Food',
+        occurred_at: '2026-09-15T12:00:00.000Z',
+      }),
+      txn({
+        id: 'oct',
+        amount: 2,
+        type: 'expense',
+        category: 'Food',
+        occurred_at: '2026-10-15T12:00:00.000Z',
+      }),
+      txn({
+        id: 'nov',
+        amount: 3,
+        type: 'expense',
+        category: 'Food',
+        occurred_at: '2026-11-02T12:00:00.000Z',
+      }),
+    ];
+    const scoped = filterStatsTransactions(rows, start, end, tz, now);
+    assert.deepEqual(
+      scoped.map((t) => t.id),
+      ['oct']
+    );
+    // Same array identity reuses the month index on the next window.
+    const trend = filterStatsTransactions(
+      rows,
+      new Date('2026-09-01T00:00:00.000Z'),
+      new Date('2026-12-01T00:00:00.000Z'),
+      tz,
+      now
+    );
+    assert.deepEqual(
+      trend.map((t) => t.id).sort(),
+      ['nov', 'oct', 'sep']
+    );
+  });
 });
 
 describe('aggregatePeriodTotals + category', () => {
