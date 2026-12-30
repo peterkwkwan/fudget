@@ -11,6 +11,10 @@ import { useAuth } from '@/lib/auth';
 import { CATEGORY_FIX_COPY } from '@/lib/offline/ux';
 import { formatDisplayDate } from '@/lib/dates';
 import { deviceTimezone } from '@/lib/profile';
+import {
+  transactionRowMetaLabel,
+  trimmedTransactionNote,
+} from '@/lib/transactionRowMeta';
 import type { Transaction } from '@/lib/transactions';
 
 type Props = {
@@ -63,19 +67,16 @@ export function TransactionRow({
         ? colors.expense
         : colors.ink;
   const dateLabel = formatDisplayDate(transaction.occurred_at, timeZone);
-  const typeLabel =
-    transaction.type === 'income'
-      ? 'Income'
-      : transaction.type === 'expense'
-        ? 'Expense'
-        : 'Transfer';
+  const note = trimmedTransactionNote(transaction.note);
   const owner = ownerLabel?.trim() ? ownerLabel.trim() : null;
-  const metaParts = [
-    ...(hideDate ? [] : [dateLabel]),
-    typeLabel,
-    ...(owner ? [owner] : []),
-    ...(transaction.recurring_series_id ? ['Recurring'] : []),
-  ];
+  const metaLabel = transactionRowMetaLabel({
+    type: transaction.type,
+    dateLabel,
+    hideDate,
+    note,
+    ownerLabel: owner,
+    recurring: Boolean(transaction.recurring_series_id),
+  });
   /** RN (esp. web/emulator) often fires onPress on finger-up after onLongPress. */
   const suppressPressAfterLongPress = useRef(false);
 
@@ -111,10 +112,10 @@ export function TransactionRow({
       accessibilityRole={readOnly ? 'text' : 'button'}
       accessibilityState={{ selected: selectionMode ? selected : undefined }}
       accessibilityLabel={`${transaction.category}, ${formatAmount(transaction)}, ${dateLabel}${
-        owner ? `, ${owner}` : ''
-      }${categoryFix ? ', category needs a fix' : pending ? ', pending sync' : ''}${
-        selectionMode ? (selected ? ', selected' : ', not selected') : ''
-      }`}
+        note ? `, ${note}` : ''
+      }${owner ? `, ${owner}` : ''}${
+        categoryFix ? ', category needs a fix' : pending ? ', pending sync' : ''
+      }${selectionMode ? (selected ? ', selected' : ', not selected') : ''}`}
     >
       {selectionMode ? (
         <View
@@ -133,12 +134,14 @@ export function TransactionRow({
           <StrongText style={styles.category}>{transaction.category}</StrongText>
           {!categoryFix && pending ? <PendingSyncDot /> : null}
         </View>
-        {transaction.note && !hideDate ? (
+        {note && !hideDate ? (
           <CaptionText style={styles.note} numberOfLines={1}>
-            {transaction.note}
+            {note}
           </CaptionText>
         ) : null}
-        <CaptionText style={styles.meta}>{metaParts.join(' · ')}</CaptionText>
+        <CaptionText style={styles.meta} numberOfLines={1}>
+          {metaLabel}
+        </CaptionText>
         {categoryFix ? (
           <CaptionText style={styles.pending}>{CATEGORY_FIX_COPY}</CaptionText>
         ) : null}
