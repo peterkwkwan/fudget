@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CategoryIconTile } from '@/components/CategoryIconTile';
+import { RecurringIcon } from '@/components/icons';
 import { PendingSyncDot } from '@/components/PendingSyncDot';
 import { CaptionText, StrongText } from '@/components/StyledText';
 import { space, typography, type ThemeColors } from '@/constants/theme';
@@ -69,13 +70,13 @@ export function TransactionRow({
   const dateLabel = formatDisplayDate(transaction.occurred_at, timeZone);
   const note = trimmedTransactionNote(transaction.note);
   const owner = ownerLabel?.trim() ? ownerLabel.trim() : null;
+  const recurring = Boolean(transaction.recurring_series_id);
   const metaLabel = transactionRowMetaLabel({
     type: transaction.type,
     dateLabel,
     hideDate,
     note,
     ownerLabel: owner,
-    recurring: Boolean(transaction.recurring_series_id),
   });
   /** RN (esp. web/emulator) often fires onPress on finger-up after onLongPress. */
   const suppressPressAfterLongPress = useRef(false);
@@ -113,7 +114,7 @@ export function TransactionRow({
       accessibilityState={{ selected: selectionMode ? selected : undefined }}
       accessibilityLabel={`${transaction.category}, ${formatAmount(transaction)}, ${dateLabel}${
         note ? `, ${note}` : ''
-      }${owner ? `, ${owner}` : ''}${
+      }${owner ? `, ${owner}` : ''}${recurring ? ', recurring' : ''}${
         categoryFix ? ', category needs a fix' : pending ? ', pending sync' : ''
       }${selectionMode ? (selected ? ', selected' : ', not selected') : ''}`}
     >
@@ -131,7 +132,12 @@ export function TransactionRow({
       )}
       <View style={styles.left}>
         <View style={styles.categoryRow}>
-          <StrongText style={styles.category}>{transaction.category}</StrongText>
+          <StrongText style={styles.category} numberOfLines={1}>
+            {transaction.category}
+          </StrongText>
+          {recurring ? (
+            <RecurringIcon color={colors.inkMuted} size={14} />
+          ) : null}
           {!categoryFix && pending ? <PendingSyncDot /> : null}
         </View>
         {note && !hideDate ? (
@@ -197,13 +203,14 @@ function createStyles(colors: ThemeColors) {
   categoryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs,
+    gap: 6,
   },
   category: {
     color: colors.ink,
     fontSize: 13,
     lineHeight: 18,
     fontFamily: undefined,
+    flexShrink: 1,
   },
   note: {
     color: colors.inkMuted,

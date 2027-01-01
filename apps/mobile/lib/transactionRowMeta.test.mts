@@ -47,19 +47,18 @@ describe('transactionRowMetaLabel', () => {
         dateLabel: 'Dec 28',
         note: 'airport coffee',
       }),
-      'Expense - airport coffee'
+      'Expense · airport coffee'
     );
   });
 
-  it('keeps Recurring after the type and note', () => {
+  it('keeps income notes on the type line', () => {
     assert.equal(
       transactionRowMetaLabel({
         type: 'income',
         hideDate: true,
         note: 'salary',
-        recurring: true,
       }),
-      'Income - salary · Recurring'
+      'Income · salary'
     );
   });
 

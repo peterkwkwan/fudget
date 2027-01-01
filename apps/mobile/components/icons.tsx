@@ -1,4 +1,4 @@
-import { ArrowLeft, Search, X } from 'lucide-react-native';
+import { ArrowLeft, Repeat, Search, X } from 'lucide-react-native';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 type IconProps = {
@@ -682,6 +682,19 @@ export function CloseIcon({ color, size = 18, style }: IconProps) {
   return (
     <View style={[{ width: size, height: size }, style]}>
       <X color={color} size={size} strokeWidth={2} />
+    </View>
+  );
+}
+
+/** Lucide Repeat — Figma recurring mark next to a transaction category. */
+export function RecurringIcon({ color, size = 14, style }: IconProps) {
+  return (
+    <View
+      style={[{ width: size, height: size }, style]}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      <Repeat color={color} size={size} strokeWidth={2} />
     </View>
   );
 }
