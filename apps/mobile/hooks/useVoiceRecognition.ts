@@ -11,6 +11,7 @@ import {
   type VoiceCategoryExtras,
   type VoiceDraft,
 } from '@/lib/voiceParse';
+import { mergeVoiceTranscript } from '@/lib/voiceTranscript';
 
 export type VoicePhase =
   | 'idle'
@@ -136,12 +137,13 @@ export function useVoiceRecognition({
   useSpeechRecognitionEvent('result', (event) => {
     if (!active) return;
     const text = event.results[0]?.transcript?.trim() ?? '';
-    if (text) {
-      transcriptRef.current = text;
-      setTranscript(text);
-    }
-    if (event.isFinal && text && !finishingRef.current) {
-      finishWithTranscript(text);
+    // Empty results must not wipe words already heard (Android pause / segment restart).
+    if (!text) return;
+    const merged = mergeVoiceTranscript(transcriptRef.current, text);
+    transcriptRef.current = merged;
+    setTranscript(merged);
+    if (event.isFinal && merged && !finishingRef.current) {
+      finishWithTranscript(merged);
     }
   });
 
